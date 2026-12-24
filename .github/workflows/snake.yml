@@ -1,0 +1,45 @@
+name: Draw snake
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: snake
+
+jobs:
+  snake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Draw the contribution graph
+        uses: Platane/snk/svg-only@d8f6715049803e982ee5ff501b6b9b7d5deeb09b # v3.5.0
+        with:
+          github_user_name: ${{ github.repository_owner }}
+          outputs: |
+            dist/snake-light.svg?color_snake=#1f2328&color_dots=#ebedf0,#7fa8f8,#5a6be8,#a03ccb,#e2263e
+            dist/snake-dark.svg?color_snake=#f0f6fc&color_dots=#161b22,#2b4f94,#5f6fe0,#b95feb,#ff4852
+
+      # Trims the empty margin and the progress bar below the graph
+      - name: Crop
+        run: |
+          sed -i -E '1s/viewBox="-16 -32 ([0-9]+) 192" width="[0-9]+" height="192"/viewBox="-16 -20 \1 152" width="\1" height="152"/' dist/*.svg
+
+      # The images live on their own branch, so main stays free of daily commits
+      - name: Save to the output branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          git init -q -b output
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add snake-light.svg snake-dark.svg
+          git commit -q -m "Update snake"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" output
